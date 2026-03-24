@@ -1,0 +1,179 @@
+# Moodle Instance — Custom Platform Codebase
+
+This repository contains all custom code, configuration, and plugins for the Moodle-based learning platform. It does **not** include Moodle core — that is installed separately and this repo's contents are dropped into the appropriate Moodle directories at deploy time.
+
+---
+
+## Repository Structure
+
+```
+moodle-instance/
+├── README.md                        # This file
+├── SPEC/                            # Feature specifications
+│   ├── 01-infrastructure.md
+│   ├── 02-roles-cohorts.md
+│   ├── 03-theme-branding.md
+│   ├── 04-ai-subsystem.md
+│   ├── 05-mobile-configuration.md
+│   ├── 06-enrolment-plugin.md
+│   ├── 07-certification-plugin.md
+│   ├── 08-dashboard-block.md
+│   ├── 09-web-services-api.md
+│   ├── 10-adaptive-learning.md
+│   ├── 11-learning-analytics.md
+│   ├── 12-virtual-assistant.md
+│   ├── 13-h5p-content.md
+│   ├── 14-scorm.md
+│   ├── 15-reporting-dashboards.md
+│   └── 16-dhis2-bi-integration.md
+│
+├── enrol/
+│   └── externalreg/                 # Custom enrolment plugin
+│
+├── local/
+│   └── certmanager/                 # Certification management plugin
+│
+├── blocks/
+│   └── hierarchydash/               # Hierarchical reporting dashboard block
+│
+├── theme/
+│   └── platform/                    # Custom Boost Union child theme
+│
+├── config/
+│   ├── config.php.example           # Moodle config template (never commit secrets)
+│   ├── moosh-commands.sh            # Moosh CLI setup scripts
+│   └── webservices.json             # Web service function registry
+│
+├── db/
+│   └── seed/                        # Reference data, role definitions, cohort seeds
+│
+├── tests/
+│   ├── behat/                       # Acceptance tests
+│   └── phpunit/                     # Unit tests per plugin
+│
+└── .github/
+    └── workflows/
+        ├── ci.yml                   # PHPUnit, Behat, CodeSniffer
+        └── deploy.yml               # Deploy to staging / production
+```
+
+---
+
+## Moodle Version
+
+| Item | Value |
+|---|---|
+| Moodle Version | 4.5 (or Moodle Workplace 4.5) |
+| PHP | 8.2 |
+| Database | PostgreSQL 16 |
+| Moodle App | Standard (config-only, no fork) |
+
+---
+
+## Plugin Inventory
+
+| Plugin | Type | Directory | Purpose |
+|---|---|---|---|
+| `enrol_externalreg` | Enrolment | `enrol/externalreg/` | Syncs learner enrolments from external registry API |
+| `local_certmanager` | Local | `local/certmanager/` | Certification lifecycle, expiry, recertification workflows |
+| `block_hierarchydash` | Block | `blocks/hierarchydash/` | Hierarchical reporting dashboard scoped by user role |
+| `theme_platform` | Theme | `theme/platform/` | Branded Boost Union child theme |
+
+---
+
+## External Dependencies
+
+| System | Direction | Purpose |
+|---|---|---|
+| External Registry API | Inbound | Source of truth for learner roster |
+| Government Database | Bidirectional | Completion and certification sync |
+| API Bridge Service | Outbound | Middleware for all external API calls (separate codebase) |
+| DHIS2 / BI Tool | Outbound | Aggregated reporting (via API Bridge) |
+
+---
+
+## Getting Started (Local Development)
+
+### Prerequisites
+
+- Docker + Docker Compose
+- PHP 8.2 + Composer
+- Node.js 20+ (for theme build tooling)
+- [Moosh](https://moosh-online.com/) CLI
+
+### Setup
+
+```bash
+# 1. Clone this repo
+git clone https://github.com/your-org/moodle-instance.git
+
+# 2. Start the local stack (Moodle core is pulled as a Docker image)
+docker compose up -d
+
+# 3. Symlink or copy plugins into the running Moodle container
+./scripts/link-plugins.sh
+
+# 4. Run Moodle upgrade to register new plugins
+docker exec moodle php admin/cli/upgrade.php --non-interactive
+
+# 5. Seed roles, cohorts, and web service config
+moosh -n < config/moosh-commands.sh
+```
+
+### Running Tests
+
+```bash
+# PHPUnit (per plugin)
+docker exec moodle vendor/bin/phpunit --testsuite enrol_externalreg
+
+# Behat (acceptance)
+docker exec moodle php admin/tool/behat/cli/run.php --tags=@enrol_externalreg
+
+# Code style
+docker exec moodle vendor/bin/phpcs --standard=moodle enrol/externalreg/
+```
+
+---
+
+## Deployment
+
+Deployments are handled via GitHub Actions (`.github/workflows/deploy.yml`). On merge to `main`:
+
+1. CI runs PHPUnit + CodeSniffer
+2. Artefacts are rsync'd to the staging server
+3. `php admin/cli/upgrade.php` runs automatically
+4. Manual promotion gate before production deploy
+
+---
+
+## Spec Index
+
+Each feature area has a dedicated spec file in `SPEC/`. These are the source of truth for requirements, data models, acceptance criteria, and open questions. See the table of contents below:
+
+| # | Spec | Feature Area |
+|---|---|---|
+| 01 | [Infrastructure & Installation](SPEC/01-infrastructure.md) | Server setup, Moodle install, caching, storage |
+| 02 | [Roles & Cohorts](SPEC/02-roles-cohorts.md) | RBAC, org hierarchy, cohort sync |
+| 03 | [Theme & Branding](SPEC/03-theme-branding.md) | Boost Union child theme, CSS, assets |
+| 04 | [AI Subsystem](SPEC/04-ai-subsystem.md) | Moodle 4.5 AI configuration, providers, placements |
+| 05 | [Mobile Configuration](SPEC/05-mobile-configuration.md) | App setup, offline access, push notifications |
+| 06 | [Enrolment Plugin](SPEC/06-enrolment-plugin.md) | External registry sync, enrol_externalreg |
+| 07 | [Certification Plugin](SPEC/07-certification-plugin.md) | Expiry, recertification, pathways |
+| 08 | [Dashboard Block](SPEC/08-dashboard-block.md) | Hierarchical reporting block |
+| 09 | [Web Services & API](SPEC/09-web-services-api.md) | REST API surface, external functions, data dictionary |
+| 10 | [Adaptive Learning](SPEC/10-adaptive-learning.md) | Sequencing, conditional access, branching |
+| 11 | [Learning Analytics](SPEC/11-learning-analytics.md) | Knowledge gap model, recommendations |
+| 12 | [Virtual Assistant](SPEC/12-virtual-assistant.md) | Chatbot block, AI provider integration |
+| 13 | [H5P Content](SPEC/13-h5p-content.md) | H5P integration, PPT-to-H5P pipeline |
+| 14 | [SCORM](SPEC/14-scorm.md) | SCORM package generation and tracking |
+| 15 | [Reporting & Dashboards](SPEC/15-reporting-dashboards.md) | Report Builder, scheduled reports, drill-down |
+| 16 | [DHIS2 & BI Integration](SPEC/16-dhis2-bi-integration.md) | Feasibility, data push, BI tool options |
+
+---
+
+## Contributing
+
+- Branch naming: `feature/SPEC-XX-short-description`
+- All plugins must pass Moodle CodeSniffer before PR approval
+- Every new function in an external plugin must have a PHPUnit test
+- Behat scenarios required for any user-facing feature
